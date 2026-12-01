@@ -4,6 +4,8 @@ struct SearchView: View {
     @Environment(AppModel.self) private var app
     @FocusState private var focused: Bool
     @State private var filter: Filter = .all
+    @State private var meaning: [MeaningSearch.Result] = []
+    @State private var meaningQuery = ""
 
     enum Filter: String, CaseIterable {
         case all = "All", writing = "Writing", voice = "Voice", photos = "Photos", notes = "Notes"
@@ -24,7 +26,12 @@ struct SearchView: View {
         @Bindable var app = app
         let hits = results(app.searchQuery)
         let shown = hits.filter { filter == .all || $0.filter == filter }
-        let days = Set(shown.map(\.key)).count
+        let exactDays = Set(shown.map(\.key))
+        let close = meaningQuery == app.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            ? meaning.filter { !exactDays.contains($0.key) && (filter == .all || Self.filter(for: $0.kind) == filter) }
+            : []
+        let days = exactDays.count + close.count
+        let count = shown.count + close.count
 
         PageColumn(maxWidth: 720) {
             HStack(spacing: 14) {
@@ -49,7 +56,7 @@ struct SearchView: View {
                 }
                 Spacer()
                 if !app.searchQuery.isEmpty {
-                    Text("\(shown.count) result\(shown.count == 1 ? "" : "s") in \(days) day\(days == 1 ? "" : "s")")
+                    Text("\(count) result\(count == 1 ? "" : "s") in \(days) day\(days == 1 ? "" : "s")")
                         .font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
                 }
             }
@@ -64,21 +71,42 @@ struct SearchView: View {
                 }
             }
 
-            if !app.searchQuery.isEmpty && shown.isEmpty {
+            if !close.isEmpty {
+                SectionRule(title: shown.isEmpty ? "Close in meaning" : "Also close in meaning")
+                    .padding(.top, shown.isEmpty ? 18 : 36)
+                    .padding(.bottom, 2)
+                LazyVStack(spacing: 0) {
+                    ForEach(close) { r in
+                        Button { app.go(.day(r.key)) } label: { meaningRow(r) }
+                            .buttonStyle(.plain)
+                            .overlay(alignment: .bottom) { HairlineDivider() }
+                    }
+                }
+            }
+
+            if !app.searchQuery.isEmpty && shown.isEmpty && close.isEmpty {
                 EmptyJournal(text: "Nothing found for “\(app.searchQuery)”.")
             }
 
             HStack(spacing: 10) {
                 Image(systemName: "lock").font(.system(size: 11))
-                Text(app.transcriber.enabled
-                     ? "Search runs on this Mac only, including what you said in voice notes."
-                     : "Search runs on this Mac only. Voice notes are found by their titles — turn on transcription in Settings to search what you said.")
+                Text(footer)
             }
             .font(Typeface.sans(12))
             .foregroundStyle(Color.inkSoft)
             .padding(.top, 28)
         }
-        .onAppear { focused = true }
+        .onAppear { focused = true; app.meaning.refresh() }
+        .task(id: "\(app.searchQuery)|\(app.meaning.indexedDays)|\(app.meaning.isReady)") {
+            let q = app.searchQuery.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard app.meaning.isReady, q.count >= 2 else { meaning = []; meaningQuery = q; return }
+            try? await Task.sleep(for: .milliseconds(300))
+            if Task.isCancelled { return }
+            let found = await app.meaning.search(q)
+            if Task.isCancelled { return }
+            meaning = found
+            meaningQuery = q
+        }
         .onChange(of: app.focusToken) { _, _ in focused = true }
     }
 
@@ -97,6 +125,67 @@ struct SearchView: View {
                     Text(hit.kind).trackedCaps(11, color: .inkSoft, tracking: 0.12)
                 }
                 Text(highlighted(hit))
+                    .font(Typeface.serif(17))
+                    .lineSpacing(4)
+                    .foregroundStyle(Color.ink2)
+                    .lineLimit(3)
+            }
+            Spacer(minLength: 0)
+        }
+        .foregroundStyle(Color.ink)
+        .padding(.vertical, 22)
+        .contentShape(Rectangle())
+    }
+
+    private var footer: String {
+        var parts = ["Search runs on this Mac only."]
+        if app.meaning.enabled {
+            parts.append("It also finds days that are about the same thing, in Turkish or English, even in other words.")
+        }
+        parts.append(app.transcriber.enabled
+                     ? "What you said in voice notes is included."
+                     : "Voice notes are found by their titles — turn on transcription in Settings to search what you said.")
+        if !app.meaning.enabled {
+            parts.append("Turn on search by meaning in Settings to find days by what they’re about.")
+        }
+        return parts.joined(separator: " ")
+    }
+
+    private static func filter(for kind: BlockKind?) -> Filter {
+        switch kind {
+        case .voice: return .voice
+        case .photo: return .photos
+        case .note: return .notes
+        default: return .writing
+        }
+    }
+
+    private func meaningRow(_ r: MeaningSearch.Result) -> some View {
+        let e = app.store.entry(r.key)
+        let title = e.title.isEmpty ? Fmt.longDay.string(from: e.date) : e.title
+        let kind: String = switch r.kind {
+        case .voice: "Voice"
+        case .photo: "Photo"
+        case .note: "Note"
+        case nil: "Title"
+        default: "Writing"
+        }
+        var text = r.text.replacingOccurrences(of: "\n", with: " ")
+        if text.count > 220 { text = String(text.prefix(220)).trimmingCharacters(in: .whitespaces) + "…" }
+        let d = e.date
+        return HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(Fmt.shortDay.string(from: d)).font(Typeface.sans(13, weight: .medium))
+                Text(Fmt.year.string(from: d)).font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+            }
+            .frame(width: 96, alignment: .leading)
+            .padding(.top, 3)
+            VStack(alignment: .leading, spacing: 6) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text(title).font(Typeface.serif(20, weight: .medium))
+                    Text(kind).trackedCaps(11, color: .inkSoft, tracking: 0.12)
+                }
+                Text(text)
                     .font(Typeface.serif(17))
                     .lineSpacing(4)
                     .foregroundStyle(Color.ink2)

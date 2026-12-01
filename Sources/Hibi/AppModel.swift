@@ -50,6 +50,7 @@ final class AppModel {
     let player = Player()
     let updater = Updater()
     let transcriber = Transcriber()
+    let meaning = MeaningSearch()
 
     var route: Route = .today
     /// Where "back" goes from a day page opened from the journal, search or a season.
@@ -106,6 +107,8 @@ final class AppModel {
         lastBackup = d.object(forKey: "lastBackup") as? Date
         locked = lockEnabled
         transcriber.store = store
+        meaning.store = store
+        store.onChange = { [weak self] _ in self?.meaning.noteChanged() }
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -127,6 +130,7 @@ final class AppModel {
         configureHotKey()
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
             self?.transcriber.start()
+            self?.meaning.start()
         }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             self?.runScheduledBackupIfDue()
@@ -185,6 +189,7 @@ final class AppModel {
     private func willTerminate() {
         if recorder.isActive { finishRecording() }
         store.flush()
+        meaning.shutdown()
     }
 
     // MARK: Lock
@@ -401,6 +406,7 @@ final class AppModel {
             }
             try fm.moveItem(at: restored, to: JournalStore.journalDir)
             store.reload()
+            meaning.refresh()
             message = "Restored. Your previous journal was kept in “\(kept.lastPathComponent)”."
             openToday()
         } catch {

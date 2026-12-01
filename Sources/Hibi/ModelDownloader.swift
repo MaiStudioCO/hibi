@@ -59,6 +59,24 @@ enum ModelDownloader {
         progress(1)
     }
 
+    /// One file (e.g. a GGUF), kept if it's already there with the expected size.
+    static func downloadFile(_ url: URL, size: Int64, to dest: URL,
+                             progress: @escaping @Sendable (Double) -> Void) async throws {
+        let fm = FileManager.default
+        if let existing = try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize, Int64(existing) == size {
+            progress(1)
+            return
+        }
+        try fm.createDirectory(at: dest.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try await fetch(url, to: dest) { written in progress(min(1, Double(written) / Double(max(1, size)))) }
+        let got = (try? dest.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init) ?? 0
+        guard got == size else {
+            try? fm.removeItem(at: dest)
+            throw URLError(.cannotDecodeContentData)
+        }
+        progress(1)
+    }
+
     private static func request(_ url: URL) -> URLRequest {
         var r = URLRequest(url: url)
         r.setValue("Hibi", forHTTPHeaderField: "User-Agent")

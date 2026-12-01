@@ -133,6 +133,24 @@ struct SettingsView: View {
                     }
                 }
 
+                // Search
+                section("Search", "Search can also find days by what they’re about, not only by the words in them — in Turkish, English and many other languages. It uses EmbeddingGemma 2, a small model from Google that runs on this Mac. Nothing you write leaves this Mac.") {
+                    row {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Search by meaning")
+                            Text("“A walk with mum” also finds “Annemle sahilde yürüdük”.")
+                                .font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.inkSoft)
+                        }
+                        Spacer()
+                        HibiToggle(isOn: Binding(get: { app.meaning.enabled }, set: { app.meaning.enabled = $0 }),
+                                   label: "Search by meaning")
+                    }
+                    if app.meaning.enabled {
+                        rule
+                        row { meaningStatus }
+                    }
+                }
+
                 // About & updates
                 section("About", "Hibi \(Updater.currentVersion). Your journal is kept in your Library folder, so updates never touch it.") {
                     row {
@@ -218,6 +236,54 @@ struct SettingsView: View {
             Button("Remove model") { t.deleteModel() }
                 .buttonStyle(OutlineButtonStyle())
                 .disabled(!t.active.isEmpty)
+        }
+    }
+
+    // MARK: Search by meaning
+
+    @ViewBuilder
+    private var meaningStatus: some View {
+        let m = app.meaning
+        switch m.state {
+        case .downloading(let f):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Downloading the search model… \(Int(f * 100))%")
+                ProgressView(value: f).tint(Color.persimmon)
+                Text("310 MB, once. You can keep writing meanwhile.")
+                    .font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+            }
+        case .preparing:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                Text("Getting ready…")
+            }
+            Spacer()
+        case .indexing(let done, let total):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Reading your journal… \(done) of \(total) days")
+                ProgressView(value: Double(done), total: Double(max(1, total))).tint(Color.persimmon)
+                Text("This happens once; after that only new writing is read.")
+                    .font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+            }
+        case .failed(let msg):
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Search by meaning is paused")
+                Text(msg).font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.persimmonDeep)
+            }
+            Spacer()
+            Button("Try again") { m.start() }.buttonStyle(OutlineButtonStyle())
+        case .needsDownload, .off:
+            Text("The model (310 MB) downloads once.").foregroundStyle(Color.inkSoft)
+            Spacer()
+            Button("Download now") { m.start() }.buttonStyle(InkButtonStyle())
+        case .ready:
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Ready · \(m.indexedDays) day\(m.indexedDays == 1 ? "" : "s") indexed")
+                Text("EmbeddingGemma 2 by Google (Apache 2.0) · runs on this Mac")
+                    .font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+            }
+            Spacer()
+            Button("Remove model") { m.deleteModel() }.buttonStyle(OutlineButtonStyle())
         }
     }
 

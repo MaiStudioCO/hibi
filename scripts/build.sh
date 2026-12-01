@@ -17,8 +17,11 @@ echo "› Compiling Hibi $VERSION ($BUILD_NUMBER)…"
 BINS=()
 for ARCH in arm64 x86_64; do
   swift build -c release --arch "$ARCH"
-  BINS+=("$(swift build -c release --arch "$ARCH" --show-bin-path)/Hibi")
+  BIN_DIR="$(swift build -c release --arch "$ARCH" --show-bin-path)"
+  BINS+=("$BIN_DIR/Hibi")
 done
+# llama.cpp (search by meaning) comes as an already-universal framework.
+LLAMA_FRAMEWORK="$BIN_DIR/llama.framework"
 mkdir -p build
 lipo -create "${BINS[@]}" -output build/Hibi-universal
 
@@ -26,6 +29,11 @@ echo "› Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 mv build/Hibi-universal "$APP/Contents/MacOS/Hibi"
+mkdir -p "$APP/Contents/Frameworks"
+ditto "$LLAMA_FRAMEWORK" "$APP/Contents/Frameworks/llama.framework"
+# Only the library is needed at run time.
+rm -rf "$APP/Contents/Frameworks/llama.framework/Headers" "$APP/Contents/Frameworks/llama.framework/Modules" \
+       "$APP/Contents/Frameworks/llama.framework/Versions/A/Headers" "$APP/Contents/Frameworks/llama.framework/Versions/A/Modules"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 
@@ -65,9 +73,12 @@ fi
 IDENTITY="${IDENTITY:--}"
 
 echo "› Signing with: $IDENTITY"
+# Frameworks first, then the app around them.
 if [[ "$IDENTITY" == Developer\ ID* ]]; then
+  codesign --force --options runtime --timestamp --sign "$IDENTITY" "$APP/Contents/Frameworks/llama.framework"
   codesign --force --options runtime --timestamp --entitlements Resources/Hibi.entitlements --sign "$IDENTITY" "$APP"
 else
+  codesign --force --sign "$IDENTITY" "$APP/Contents/Frameworks/llama.framework"
   codesign --force --entitlements Resources/Hibi.entitlements --sign "$IDENTITY" "$APP"
 fi
 codesign --verify --deep --strict "$APP"

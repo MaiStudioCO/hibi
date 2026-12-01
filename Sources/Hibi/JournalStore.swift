@@ -21,6 +21,8 @@ final class JournalStore {
     }()
     static var journalDir: URL { supportDir.appendingPathComponent("Journal", isDirectory: true) }
 
+    /// Called with a day's key after it is saved or deleted (search by meaning re-indexes it).
+    @ObservationIgnored var onChange: ((String) -> Void)?
     @ObservationIgnored private var pendingSaves: [String: DispatchWorkItem] = [:]
     @ObservationIgnored private let encoder: JSONEncoder = {
         let e = JSONEncoder()
@@ -157,6 +159,7 @@ final class JournalStore {
         let url = folder(for: key)
         try? FileManager.default.trashItem(at: url, resultingItemURL: nil)
         entries[key] = nil
+        onChange?(key)
     }
 
     /// Copies a file into the day's folder and returns its new name.
@@ -219,6 +222,7 @@ final class JournalStore {
     private func saveNow(_ key: String) {
         pendingSaves[key] = nil
         guard let entry = entries[key] else { return }
+        defer { onChange?(key) }
         let dir = folder(for: key)
         let file = dir.appendingPathComponent("entry.json")
         if !entry.hasContent {
