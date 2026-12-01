@@ -7,6 +7,7 @@ A quiet, local journal for the Mac. One page a day — a sentence, a sound, a pi
 - **Search** — runs on this Mac only.
 - **Menu-bar capture** — hold ⌥ Space anywhere to record a thought to today.
 - **Transcription** — voice notes become text on this Mac with Whisper (Turkish, English and more), so Search finds what you said. Turn it on in Settings › Voice; the model (646 MB, or 216 MB for the smaller one) downloads once into `~/Library/Application Support/Hibi/Models`.
+- **Search by meaning** — optional: finds days by what they're about, across Turkish and English ("a walk with mum" finds "Annemle sahilde yürüdük"). It runs [EmbeddingGemma 2](https://huggingface.co/google/embeddinggemma-2) (Google, Apache 2.0) on this Mac through [llama.cpp](https://github.com/ggml-org/llama.cpp). Turn it on in Settings › Search; the model (310 MB) downloads once into `…/Hibi/Models`, and the index lives in `…/Hibi/Index`.
 - **Encrypted backups** to a folder or drive you choose, Touch ID lock, and a few optional rituals.
 
 No account, no analytics, no cloud sync.
@@ -63,7 +64,8 @@ Sources/Hibi/          SwiftUI app
   JournalStore.swift   plain-file storage (one folder per day: entry.json + media)
   Backup.swift         encrypted backups (AES-GCM, PBKDF2 key from your password)
   Updater.swift        GitHub Releases self-update
-  Transcriber.swift    on-device Whisper transcription (WhisperKit); ModelDownloader.swift fetches the model
+  Transcriber.swift    on-device Whisper transcription (WhisperKit); ModelDownloader.swift fetches the models
+  MeaningSearch.swift  search by meaning: Embedder.swift (llama.cpp + EmbeddingGemma), MeaningIndex.swift (chunks, ranking)
   Seasons.swift        the 72 little seasons; Motif.swift draws their ink motifs
 Resources/             fonts (SIL OFL), app icon, entitlements
 scripts/               build, release, icon
