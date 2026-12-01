@@ -150,13 +150,14 @@ final class MeaningSearch {
     /// Frees the model's memory after a quiet spell; it loads again in under a second.
     private func scheduleUnload() {
         unloadTimer?.invalidate()
-        let t = Timer(timeInterval: 600, repeats: false) { [weak self] _ in
+        let t = Timer(timeInterval: 300, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.refreshing else { return }
                 self.embedder?.close()
                 self.embedder = nil
             }
         }
+        t.tolerance = 30
         RunLoop.main.add(t, forMode: .common)
         unloadTimer = t
     }
@@ -167,9 +168,11 @@ final class MeaningSearch {
     func noteChanged() {
         guard enabled, isReady else { return }
         changeTimer?.invalidate()
-        let t = Timer(timeInterval: 4, repeats: false) { [weak self] _ in
+        // Re-indexing runs the model, so wait until she has stopped writing for a while.
+        let t = Timer(timeInterval: 20, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.refresh() }
         }
+        t.tolerance = 5
         RunLoop.main.add(t, forMode: .common)
         changeTimer = t
     }

@@ -124,6 +124,7 @@ final class AppModel {
         let minute = Timer(timeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.everyMinute() }
         }
+        minute.tolerance = 10 // lets macOS fold this into other wake-ups
         RunLoop.main.add(minute, forMode: .common)
         timers.append(minute)
 

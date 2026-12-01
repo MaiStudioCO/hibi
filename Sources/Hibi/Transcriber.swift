@@ -130,6 +130,7 @@ final class Transcriber {
     private func prepare() async {
         do {
             var folder = modelFolder
+            let justDownloaded = folder == nil
             if folder == nil {
                 state = .downloading(0)
                 try FileManager.default.createDirectory(at: Self.modelsDir, withIntermediateDirectories: true)
@@ -143,7 +144,13 @@ final class Transcriber {
                 folder = modelFolder
             }
             guard let folder else { throw WhisperError.modelsUnavailable("The model download didn’t finish.") }
-            try await load(folder)
+            if justDownloaded {
+                // The first load compiles the model for this Mac (slow, once); do it now, while she's waiting.
+                try await load(folder)
+                scheduleUnload()
+            }
+            // Otherwise the model stays on disk until a voice note needs it (work() loads it),
+            // so an idle Hibi doesn't hold Whisper in memory.
             state = .ready
             enqueueBacklog()
         } catch is CancellationError {
@@ -247,12 +254,13 @@ final class Transcriber {
     /// Frees the model's memory after a quiet spell; it loads again in a few seconds when needed.
     private func scheduleUnload() {
         unloadTimer?.invalidate()
-        let t = Timer(timeInterval: 600, repeats: false) { [weak self] _ in
+        let t = Timer(timeInterval: 300, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, !self.working, self.queue.isEmpty else { return }
                 self.kit = nil
             }
         }
+        t.tolerance = 30
         RunLoop.main.add(t, forMode: .common)
         unloadTimer = t
     }

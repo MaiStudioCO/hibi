@@ -8,9 +8,23 @@ struct HibiApp: App {
     @State private var app: AppModel
 
     init() {
+        Self.handOffToRunningCopy()
         FontLoader.registerBundledFonts()
         NSApplication.shared.appearance = NSAppearance(named: .aqua)
         _app = State(initialValue: AppModel())
+    }
+
+    /// Two Hibis writing the same journal could overwrite each other's edits, so a second copy
+    /// (say, another Hibi.app elsewhere on disk) brings the running one forward and quits.
+    /// Test runs with their own HIBI_DATA_DIR are left alone.
+    private static func handOffToRunningCopy() {
+        guard ProcessInfo.processInfo.environment["HIBI_DATA_DIR"] == nil,
+              let id = Bundle.main.bundleIdentifier else { return }
+        let me = ProcessInfo.processInfo.processIdentifier
+        guard let other = NSRunningApplication.runningApplications(withBundleIdentifier: id)
+            .first(where: { $0.processIdentifier != me && !$0.isTerminated }) else { return }
+        other.activate()
+        exit(0)
     }
 
     var body: some Scene {

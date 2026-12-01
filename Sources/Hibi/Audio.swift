@@ -64,11 +64,13 @@ final class Recorder: NSObject {
     func pause() {
         guard state == .recording else { return }
         recorder?.pause(); state = .paused
+        timer?.invalidate(); timer = nil // nothing to meter while paused
     }
 
     func resume() {
         guard state == .paused else { return }
         recorder?.record(); state = .recording
+        startTimer()
     }
 
     func togglePause() { state == .paused ? resume() : pause() }
@@ -101,6 +103,7 @@ final class Recorder: NSObject {
         let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.sample() }
         }
+        t.tolerance = 0.01
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
@@ -131,7 +134,13 @@ final class Player: NSObject, AVAudioPlayerDelegate {
 
     func toggle(_ id: UUID, url: URL) {
         if playingID == id, let p = player {
-            if p.isPlaying { p.pause(); isPlaying = false } else { p.play(); isPlaying = true }
+            if p.isPlaying {
+                p.pause(); isPlaying = false
+                timer?.invalidate(); timer = nil // a paused note shouldn't keep waking the app
+            } else {
+                p.play(); isPlaying = true
+                startProgressTimer()
+            }
             return
         }
         stop()
@@ -141,12 +150,18 @@ final class Player: NSObject, AVAudioPlayerDelegate {
         player = p
         playingID = id
         isPlaying = true
-        let t = Timer(timeInterval: 0.05, repeats: true) { [weak self] _ in
+        startProgressTimer()
+    }
+
+    private func startProgressTimer() {
+        timer?.invalidate()
+        let t = Timer(timeInterval: 1.0 / 15, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
                 guard let self, let p = self.player, p.duration > 0 else { return }
                 self.progress = p.currentTime / p.duration
             }
         }
+        t.tolerance = 0.02
         RunLoop.main.add(t, forMode: .common)
         timer = t
     }
