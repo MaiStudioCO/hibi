@@ -23,6 +23,10 @@ struct Block: Codable, Identifiable, Equatable {
     var levels: [Float] = []
     /// Sketch strokes, kept so a sketch can be reopened and edited.
     var strokes: [SketchStroke]?
+    /// Voice-note transcript, made on this Mac by Whisper (nil = not transcribed yet).
+    var transcript: String?
+    /// Language Whisper detected, e.g. "tr" or "en".
+    var transcriptLanguage: String?
 
     var isEmpty: Bool {
         switch kind {
@@ -67,6 +71,7 @@ struct Entry: Codable, Identifiable, Equatable {
     var excerpt: String {
         if !plainText.isEmpty { return plainText }
         if let note = blocks.first(where: { $0.kind == .note && !$0.isEmpty }) { return note.text }
+        if let t = voices.first(where: { !($0.transcript ?? "").isEmpty })?.transcript { return t }
         if let v = voices.first { return "Voice note, \(v.title.isEmpty ? "untitled" : v.title)." }
         if let p = photos.first, !p.caption.isEmpty { return p.caption }
         if hasSketch { return "A sketch." }

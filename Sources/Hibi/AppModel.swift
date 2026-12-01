@@ -49,6 +49,7 @@ final class AppModel {
     let recorder = Recorder()
     let player = Player()
     let updater = Updater()
+    let transcriber = Transcriber()
 
     var route: Route = .today
     /// Where "back" goes from a day page opened from the journal, search or a season.
@@ -104,6 +105,7 @@ final class AppModel {
         backupFrequency = BackupFrequency(rawValue: d.string(forKey: "backupFrequency") ?? "") ?? .weekly
         lastBackup = d.object(forKey: "lastBackup") as? Date
         locked = lockEnabled
+        transcriber.store = store
 
         let nc = NotificationCenter.default
         nc.addObserver(forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { [weak self] _ in
@@ -123,6 +125,9 @@ final class AppModel {
         timers.append(minute)
 
         configureHotKey()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
+            self?.transcriber.start()
+        }
         DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
             self?.runScheduledBackupIfDue()
             self?.updater.checkIfDue()
@@ -226,6 +231,7 @@ final class AppModel {
             b.duration = r.duration
             b.levels = r.levels.bars(120)
             store.append(b, to: r.day)
+            transcriber.enqueue(r.day, b.id)
         } catch {
             message = "Couldn’t save the recording."
         }

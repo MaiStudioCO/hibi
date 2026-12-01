@@ -12,13 +12,20 @@ BUILD_NUMBER="$(git rev-list --count HEAD 2>/dev/null || echo 1)"
 APP="build/Hibi.app"
 
 echo "› Compiling Hibi $VERSION ($BUILD_NUMBER)…"
-swift build -c release --arch arm64 --arch x86_64
-BIN_DIR="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)"
+# Build each architecture on its own (WhisperKit's package doesn't build with the
+# combined multi-arch build system), then merge them into one universal binary.
+BINS=()
+for ARCH in arm64 x86_64; do
+  swift build -c release --arch "$ARCH"
+  BINS+=("$(swift build -c release --arch "$ARCH" --show-bin-path)/Hibi")
+done
+mkdir -p build
+lipo -create "${BINS[@]}" -output build/Hibi-universal
 
 echo "› Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/Hibi" "$APP/Contents/MacOS/Hibi"
+mv build/Hibi-universal "$APP/Contents/MacOS/Hibi"
 cp -R Resources/Fonts "$APP/Contents/Resources/Fonts"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 

@@ -85,7 +85,7 @@ struct MenuBarCaptureView: View {
                                     HStack(spacing: 12) {
                                         Image(systemName: app.player.playingID == b.id && app.player.isPlaying ? "pause.fill" : "play.fill")
                                             .font(.system(size: 10)).frame(width: 16)
-                                        Text(b.title.isEmpty ? "Voice note" : b.title).font(Typeface.sans(13))
+                                        Text(menuTitle(b)).font(Typeface.sans(13)).lineLimit(1)
                                         Spacer()
                                         Text("\(b.duration.clock) · \(Fmt.time.string(from: b.time))")
                                             .font(Typeface.sans(12)).monospacedDigit().foregroundStyle(Color.inkSoft)
@@ -125,6 +125,12 @@ struct MenuBarCaptureView: View {
         .background(Color.paper)
         .environment(\.colorScheme, .light)
     }
+}
+
+private func menuTitle(_ b: Block) -> String {
+    let generic = b.title.isEmpty || b.title == "Voice note"
+    if generic, let t = b.transcript, !t.isEmpty { return t }
+    return b.title.isEmpty ? "Voice note" : b.title
 }
 
 struct LockView: View {

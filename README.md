@@ -6,6 +6,7 @@ A quiet, local journal for the Mac. One page a day — a sentence, a sound, a pi
 - **Journal** — list, calendar, photos, and the year in seventy-two little seasons (七十二候): every day you write inks one stroke of the season's drawing.
 - **Search** — runs on this Mac only.
 - **Menu-bar capture** — hold ⌥ Space anywhere to record a thought to today.
+- **Transcription** — voice notes become text on this Mac with Whisper (Turkish, English and more), so Search finds what you said. Turn it on in Settings › Voice; the model (646 MB, or 216 MB for the smaller one) downloads once into `~/Library/Application Support/Hibi/Models`.
 - **Encrypted backups** to a folder or drive you choose, Touch ID lock, and a few optional rituals.
 
 No account, no analytics, no cloud sync.
@@ -62,6 +63,7 @@ Sources/Hibi/          SwiftUI app
   JournalStore.swift   plain-file storage (one folder per day: entry.json + media)
   Backup.swift         encrypted backups (AES-GCM, PBKDF2 key from your password)
   Updater.swift        GitHub Releases self-update
+  Transcriber.swift    on-device Whisper transcription (WhisperKit); ModelDownloader.swift fetches the model
   Seasons.swift        the 72 little seasons; Motif.swift draws their ink motifs
 Resources/             fonts (SIL OFL), app icon, entitlements
 scripts/               build, release, icon

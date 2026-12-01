@@ -352,8 +352,9 @@ struct SeasonSpreadView: View {
                     .aspectRatio(4 / 5, contentMode: .fit)
                     .clipShape(RoundedRectangle(cornerRadius: 3))
             }
-            if !e.plainText.isEmpty || !e.title.isEmpty {
-                Text(e.title.isEmpty ? e.plainText : (e.plainText.isEmpty ? e.title : "\(e.title). \(e.plainText)"))
+            let words = e.plainText.isEmpty ? (e.voices.compactMap(\.transcript).first { !$0.isEmpty } ?? "") : e.plainText
+            if !words.isEmpty || !e.title.isEmpty {
+                Text(e.title.isEmpty ? words : (words.isEmpty ? e.title : "\(e.title). \(words)"))
                     .font(Typeface.serif(16))
                     .lineSpacing(4)
                     .lineLimit(7)

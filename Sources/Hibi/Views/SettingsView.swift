@@ -95,18 +95,41 @@ struct SettingsView: View {
                 }
 
                 // Voice
-                VStack(alignment: .leading, spacing: 16) {
-                    SectionRule(title: "Voice")
-                    card {
-                        row {
-                            VStack(alignment: .leading, spacing: 3) {
-                                Text("Menu-bar capture")
-                                Text("A microphone in the menu bar. Hold ⌥ Space anywhere to record to today.")
-                                    .font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.inkSoft)
-                            }
-                            Spacer()
-                            HibiToggle(isOn: $app.menuBarCapture, label: "Menu-bar capture")
+                section("Voice", "Voice notes can be turned into text right here on this Mac with Whisper, which understands Turkish, English and many other languages. The model is downloaded once; your recordings never leave this Mac.") {
+                    row {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Menu-bar capture")
+                            Text("A microphone in the menu bar. Hold ⌥ Space anywhere to record to today.")
+                                .font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.inkSoft)
                         }
+                        Spacer()
+                        HibiToggle(isOn: $app.menuBarCapture, label: "Menu-bar capture")
+                    }
+                    rule
+                    row {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Transcribe voice notes")
+                            Text("The text appears under each recording, and Search can find what you said.")
+                                .font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.inkSoft)
+                        }
+                        Spacer()
+                        HibiToggle(isOn: Binding(get: { app.transcriber.enabled }, set: { app.transcriber.enabled = $0 }),
+                                   label: "Transcribe voice notes")
+                    }
+                    if app.transcriber.enabled {
+                        rule
+                        row {
+                            Text("Model")
+                            Spacer()
+                            Picker("", selection: Binding(get: { app.transcriber.choice }, set: { app.transcriber.choice = $0 })) {
+                                ForEach(Transcriber.ModelChoice.allCases) { Text($0.label).tag($0) }
+                            }
+                            .labelsHidden()
+                            .fixedSize()
+                            .disabled(isDownloading)
+                        }
+                        rule
+                        row { transcriptionStatus }
                     }
                 }
 
@@ -138,6 +161,63 @@ struct SettingsView: View {
                     }
                 }
             }
+        }
+    }
+
+    // MARK: Transcription
+
+    private var isDownloading: Bool {
+        if case .downloading = app.transcriber.state { return true }
+        return false
+    }
+
+    @ViewBuilder
+    private var transcriptionStatus: some View {
+        let t = app.transcriber
+        switch t.state {
+        case .downloading(let f):
+            VStack(alignment: .leading, spacing: 8) {
+                Text("Downloading the Whisper model… \(Int(f * 100))%")
+                ProgressView(value: f).tint(Color.persimmon)
+                Text("This happens once. You can keep writing meanwhile.")
+                    .font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+            }
+        case .preparing:
+            HStack(spacing: 10) {
+                ProgressView().controlSize(.small)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Preparing the model for this Mac…")
+                    Text("The first time can take a minute or two.").font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+                }
+            }
+            Spacer()
+        case .failed(let msg):
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Transcription is paused")
+                Text(msg).font(Typeface.sans(12)).lineSpacing(2).foregroundStyle(Color.persimmonDeep)
+            }
+            Spacer()
+            Button("Try again") { t.start() }.buttonStyle(OutlineButtonStyle())
+        case .needsDownload, .off:
+            Text("The model will download when transcription starts.").foregroundStyle(Color.inkSoft)
+            Spacer()
+            Button("Download now") { t.start() }.buttonStyle(InkButtonStyle())
+        case .ready:
+            VStack(alignment: .leading, spacing: 3) {
+                Text(t.active.isEmpty ? "Ready · runs on this Mac" : "Transcribing \(t.active.count) voice note\(t.active.count == 1 ? "" : "s")…")
+                if let size = t.downloadedSize {
+                    Text("Whisper model, \(size) on disk").font(Typeface.sans(12)).foregroundStyle(Color.inkSoft)
+                }
+            }
+            Spacer()
+            let backlog = t.backlogCount - t.active.count
+            if backlog > 0 {
+                Button("Transcribe \(backlog) earlier note\(backlog == 1 ? "" : "s")") { t.enqueueBacklog() }
+                    .buttonStyle(OutlineButtonStyle())
+            }
+            Button("Remove model") { t.deleteModel() }
+                .buttonStyle(OutlineButtonStyle())
+                .disabled(!t.active.isEmpty)
         }
     }
 

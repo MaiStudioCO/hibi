@@ -22,11 +22,17 @@ enum SnapshotTour {
                 ("07-journal-photos", { app.journalTab = .photos }),
                 ("08-season-spread", { let c = Seasons.current(); app.go(.season(number: c.season.number, year: c.year)) }),
                 ("09-search", { app.searchQuery = "canal"; app.openSearch() }),
+                ("09b-search-voice", { app.searchQuery = "tea"; app.openSearch() }),
+                ("09c-voice-day", { app.go(.day(DayKey.adding(days: -5, to: app.todayKey))) }),
                 ("10-settings", { app.go(.settings) }),
                 ("11-lock", { app.lockEnabled = true; app.locked = true }),
             ]
             for (name, action) in steps where only == nil || only!.contains(name) {
                 action()
+                if let h = ProcessInfo.processInfo.environment["HIBI_SNAPSHOT_HEIGHT"].flatMap(Double.init),
+                   let w = NSApp.windows.first(where: { $0.isVisible && $0.frame.width > 600 }) {
+                    w.setFrame(NSRect(x: w.frame.minX, y: w.frame.minY, width: w.frame.width, height: h), display: true)
+                }
                 try? await Task.sleep(for: .seconds(0.9))
                 capture(to: out.appendingPathComponent("\(name).png"))
             }

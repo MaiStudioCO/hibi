@@ -70,7 +70,9 @@ struct SearchView: View {
 
             HStack(spacing: 10) {
                 Image(systemName: "lock").font(.system(size: 11))
-                Text("Search runs on this Mac only. Voice notes are found by their titles for now.")
+                Text(app.transcriber.enabled
+                     ? "Search runs on this Mac only, including what you said in voice notes."
+                     : "Search runs on this Mac only. Voice notes are found by their titles — turn on transcription in Settings to search what you said.")
             }
             .font(Typeface.sans(12))
             .foregroundStyle(Color.inkSoft)
@@ -132,8 +134,9 @@ struct SearchView: View {
                         out.append(Hit(key: e.id, title: title, kind: "Writing", filter: .writing, pre: m.0, match: m.1, post: m.2))
                     }
                 case .voice:
-                    if let m = snippet(b.title, query) {
-                        out.append(Hit(key: e.id, title: b.title, kind: "Voice · \(b.duration.clock)", filter: .voice, pre: m.0, match: m.1, post: m.2))
+                    let title = b.title.isEmpty ? "Voice note" : b.title
+                    if let m = snippet(b.title, query) ?? snippet(b.transcript ?? "", query) {
+                        out.append(Hit(key: e.id, title: title, kind: "Voice · \(b.duration.clock)", filter: .voice, pre: m.0, match: m.1, post: m.2))
                     }
                 case .photo:
                     if let m = snippet(b.caption, query) {
@@ -151,9 +154,19 @@ struct SearchView: View {
         return out
     }
 
+    /// First match that begins a word ("çay" finds "çayı" but "tea" doesn't find "instead").
+    private func wordStartRange(of q: String, in text: String) -> Range<String.Index>? {
+        var from = text.startIndex
+        while let r = text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive], range: from..<text.endIndex) {
+            if r.lowerBound == text.startIndex || !text[text.index(before: r.lowerBound)].isLetter { return r }
+            from = text.index(after: r.lowerBound)
+        }
+        return nil
+    }
+
     /// Splits text around the first match, with a little context before it.
     private func snippet(_ text: String, _ q: String) -> (String, String, String)? {
-        guard !text.isEmpty, let r = text.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) else { return nil }
+        guard !text.isEmpty, let r = wordStartRange(of: q, in: text) else { return nil }
         let flat = { (s: Substring) in s.replacingOccurrences(of: "\n", with: " ") }
         var pre = flat(text[text.startIndex..<r.lowerBound])
         if pre.count > 48 { pre = "…" + pre.suffix(44).drop(while: { $0 != " " }).trimmingCharacters(in: .whitespaces) + " " }

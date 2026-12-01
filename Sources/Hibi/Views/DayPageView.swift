@@ -251,7 +251,7 @@ struct DayPageView: View {
         case .photo:
             PhotoBlockView(key: key, block: block)
         case .voice:
-            VoiceCard(key: key, block: block)
+            VoiceBlockView(key: key, block: block)
         case .sketch:
             SketchBlockView(key: key, block: block)
         case .note:
@@ -294,6 +294,16 @@ struct DayPageView: View {
             Button("Show in Finder") {
                 if let f = block.file { NSWorkspace.shared.activateFileViewerSelecting([app.store.mediaURL(f, in: key)]) }
             }
+            if app.transcriber.enabled {
+                Button(block.transcript == nil ? "Transcribe" : "Transcribe again") {
+                    app.store.updateBlock(key, block.id) { $0.transcript = nil }
+                    app.transcriber.enqueue(key, block.id)
+                }
+            }
+            if block.transcript != nil {
+                Button("Remove transcript") { app.store.updateBlock(key, block.id) { $0.transcript = "" } }
+            }
+            Divider()
             Button("Delete voice note", role: .destructive) {
                 if app.player.playingID == block.id { app.player.stop() }
                 app.store.removeBlock(key, block.id)
@@ -490,6 +500,52 @@ struct PhotoBlockView: View {
             .textFieldStyle(.plain)
             .font(Typeface.serif(16, italic: true))
             .foregroundStyle(Color.inkSoft)
+        }
+    }
+}
+
+/// A voice note with its transcript underneath.
+struct VoiceBlockView: View {
+    @Environment(AppModel.self) private var app
+    let key: String
+    let block: Block
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VoiceCard(key: key, block: block)
+            if app.transcriber.active.contains(block.id) {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.mini)
+                    Text(transcribingLabel)
+                        .font(Typeface.serif(16, italic: true))
+                        .foregroundStyle(Color.meta)
+                }
+                .padding(.leading, 18)
+            } else if let t = block.transcript, !t.isEmpty {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(["Transcript", Transcriber.languageName(block.transcriptLanguage)].compactMap { $0 }.joined(separator: " · "))
+                        .trackedCaps(11, color: .inkSoft, tracking: 0.14)
+                    GrowingTextView(
+                        text: Binding(get: { block.transcript ?? "" },
+                                      set: { v in app.store.updateBlock(key, block.id) { $0.transcript = v } }),
+                        font: Typeface.nsSerif(18),
+                        lineHeight: 28,
+                        color: NSColor(srgbRed: 0x3D / 255, green: 0x38 / 255, blue: 0x32 / 255, alpha: 1)
+                    )
+                }
+                .padding(.leading, 18)
+                .overlay(alignment: .leading) { Rectangle().fill(Color.hairline).frame(width: 1).padding(.vertical, 2) }
+                .padding(.leading, 21)
+            }
+        }
+    }
+
+    private var transcribingLabel: String {
+        switch app.transcriber.state {
+        case .downloading(let f): return "Waiting for the transcription model… \(Int(f * 100))%"
+        case .preparing: return "Getting ready to transcribe…"
+        case .failed: return "Transcription is paused — see Settings."
+        default: return app.transcriber.current == block.id ? "Transcribing…" : "Waiting to transcribe…"
         }
     }
 }

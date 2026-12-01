@@ -96,3 +96,23 @@ final class BackupTests: XCTestCase {
         XCTAssertNil(raw.range(of: Data("2026-11-30".utf8)))
     }
 }
+
+final class TranscriptTests: XCTestCase {
+    func testCleanDropsWhisperHallucinations() {
+        XCTAssertEqual(Transcriber.clean("  Bugün hava çok güzeldi.  Altyazı M.K. "), "Bugün hava çok güzeldi.")
+        XCTAssertEqual(Transcriber.clean("<|tr|><|transcribe|> Merhaba   dünya"), "Merhaba dünya")
+        XCTAssertEqual(Transcriber.clean("[Müzik]"), "")
+    }
+
+    func testOldEntriesStillDecode() throws {
+        // A 1.0.0 entry has no transcript fields.
+        let json = """
+        {"id":"2026-11-30","title":"","favorite":false,"created":"2026-11-30T08:00:00Z","modified":"2026-11-30T08:00:00Z",
+         "blocks":[{"id":"6F1C2B1E-0000-4000-8000-000000000001","kind":"voice","time":"2026-11-30T08:00:00Z","text":"",
+                    "file":"voice-a.m4a","caption":"","title":"Voice note","duration":3,"levels":[]}]}
+        """
+        let d = JSONDecoder(); d.dateDecodingStrategy = .iso8601
+        let e = try d.decode(Entry.self, from: Data(json.utf8))
+        XCTAssertNil(e.blocks[0].transcript)
+    }
+}
