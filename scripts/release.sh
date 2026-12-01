@@ -17,8 +17,10 @@ fi
 if git rev-parse "v$NEW" >/dev/null 2>&1; then echo "v$NEW already exists"; exit 1; fi
 
 echo "$NEW" > VERSION
-git add VERSION
-git commit -m "Release $NEW"
+if [[ -n "$(git status --porcelain VERSION)" ]]; then
+  git add VERSION
+  git commit -m "Release $NEW"
+fi
 
 scripts/build.sh
 rm -f build/Hibi.zip
