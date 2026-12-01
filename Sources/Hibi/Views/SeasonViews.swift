@@ -28,6 +28,7 @@ struct SeasonStrip: View {
                     Text(season.english).font(Typeface.serif(21, italic: true)).foregroundStyle(Color.ink)
                     HStack(spacing: 0) {
                         Text(season.japanese).font(Typeface.mincho(12))
+                            .help(Gloss.text(for: season.japanese) ?? season.english)
                         Text(" · \(Seasons.rangeLabel(season, year: year))\(tail(days))")
                             .font(Typeface.sans(12))
                     }
@@ -312,6 +313,7 @@ struct SeasonSpreadView: View {
                         .foregroundStyle(Color.ink)
                     HStack(spacing: 0) {
                         Text(s.japanese).font(Typeface.mincho(15)).foregroundStyle(Color.ink)
+                            .help(Gloss.text(for: s.japanese) ?? s.english)
                         Text(" · \(Seasons.rangeLabel(s, year: year, long: true)) · \(written) of \(min(5, days.count)) days\(soFar < days.count && soFar > 0 ? " so far" : "")")
                             .font(Typeface.sans(13)).foregroundStyle(Color.inkSoft)
                     }

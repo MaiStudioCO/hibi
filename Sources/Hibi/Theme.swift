@@ -144,6 +144,8 @@ struct VerticalText: View {
                     .frame(height: ch == "　" ? size * 0.6 : size)
             }
         }
+        .contentShape(Rectangle())
+        .help(Gloss.text(for: text) ?? "")
         .accessibilityHidden(true)
     }
 }

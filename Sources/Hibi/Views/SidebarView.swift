@@ -62,7 +62,7 @@ struct SidebarView: View {
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .help("\(now.season.english) — this little season")
+                .help(Gloss.text(for: now.season.japanese) ?? now.season.english)
                 .accessibilityLabel("This little season: \(now.season.english)")
                 .padding(.bottom, 14)
             }
