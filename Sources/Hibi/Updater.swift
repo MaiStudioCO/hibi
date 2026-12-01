@@ -115,8 +115,12 @@ final class Updater {
                 state = .failed("The update didn’t contain an app."); return
             }
             try? Self.run("/usr/bin/xattr", ["-dr", "com.apple.quarantine", newApp.path])
-            // Sanity check: the new bundle must have a valid signature.
-            try Self.run("/usr/bin/codesign", ["--verify", "--deep", newApp.path])
+            // The new bundle must have a valid signature, made by the same Apple team as this copy.
+            var verify = ["--verify", "--deep", "--strict"]
+            if let team = Bundle.main.object(forInfoDictionaryKey: "HibiTeamID") as? String, !team.isEmpty {
+                verify += ["-R=anchor apple generic and certificate leaf[subject.OU] = \"\(team)\""]
+            }
+            try Self.run("/usr/bin/codesign", verify + [newApp.path])
 
             let pid = ProcessInfo.processInfo.processIdentifier
             let script = """

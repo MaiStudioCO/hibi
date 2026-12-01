@@ -16,13 +16,15 @@ No account, no analytics, no cloud sync.
 
 ## Install (for the person writing in it)
 
-Open **Terminal** (⌘ Space, type “Terminal”), paste this line and press Return:
+**[Download Hibi](https://github.com/MaiStudioCO/hibi/releases/latest/download/Hibi.dmg)**, open the file, and drag **Hibi** onto **Applications**. Then open it from Applications.
+
+After that Hibi updates itself: when a new version is out, a persimmon dot appears on the gear at the bottom of the sidebar; open Settings and click **Update and reopen**. (You can also check any time in Settings › About.)
+
+Prefer Terminal? This does the same in one line:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/MaiStudioCO/hibi/main/install.sh | bash
 ```
-
-Hibi opens when it's done. **That's the only time you need Terminal** — after that Hibi updates itself: when a new version is out, *“Hibi x.y is ready”* appears at the bottom of the sidebar; click it, then **Update and reopen**. (You can also check any time in Settings › About.)
 
 Your journal lives in `~/Library/Application Support/Hibi` and is never touched by installing or updating.
 
@@ -52,9 +54,15 @@ Commit your changes, then:
 scripts/release.sh 1.1.0 "What changed, in a sentence"
 ```
 
-This bumps `VERSION`, builds and signs `Hibi.app`, tags `v1.1.0`, pushes, and publishes a GitHub Release with `Hibi.zip`. Installed copies check GitHub every few hours and offer the update.
+This bumps `VERSION`, builds and signs `Hibi.app` with Developer ID, has Apple notarize it, tags `v1.1.0`, pushes, and publishes a GitHub Release with `Hibi.dmg` (the download link) and `Hibi.zip` (used by the in-app updater). Installed copies check GitHub every few hours and offer the update.
 
-Signing: `scripts/build.sh` signs with your *Developer ID* or *Apple Development* certificate if one is in your keychain (falls back to ad-hoc). A stable identity matters — it keeps the microphone permission and the keychain-stored backup password across updates. Always release from the same Mac/certificate.
+One-time setup for releasing: a *Developer ID Application* certificate (Xcode › Settings › Accounts › Manage Certificates › +) and saved notarization credentials:
+
+```bash
+xcrun notarytool store-credentials hibi-notary --team-id 7XWWL64VJP
+```
+
+Signing: `scripts/build.sh` signs with your *Developer ID* or *Apple Development* certificate if one is in your keychain (falls back to ad-hoc); releases require Developer ID. The updater only installs updates signed by the same Apple team (`HIBI_TEAM_ID` in `scripts/config.sh`). A stable identity matters — it keeps the microphone permission and the keychain-stored backup password across updates. Always release from the same Mac/certificate.
 
 ### Layout
 

@@ -15,9 +15,12 @@ echo "› Compiling Hibi $VERSION ($BUILD_NUMBER)…"
 # Build each architecture on its own (WhisperKit's package doesn't build with the
 # combined multi-arch build system), then merge them into one universal binary.
 BINS=()
+# The native build system keeps each architecture in its own folder (.build/<arch>-apple-macosx);
+# the newer default (swiftbuild) writes both to one folder, which breaks the lipo step below.
+SWIFT_BUILD=(swift build -c release --build-system native)
 for ARCH in arm64 x86_64; do
-  swift build -c release --arch "$ARCH"
-  BIN_DIR="$(swift build -c release --arch "$ARCH" --show-bin-path)"
+  "${SWIFT_BUILD[@]}" --arch "$ARCH"
+  BIN_DIR="$("${SWIFT_BUILD[@]}" --arch "$ARCH" --show-bin-path)"
   BINS+=("$BIN_DIR/Hibi")
 done
 # llama.cpp (search by meaning) comes as an already-universal framework.
@@ -57,6 +60,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
 	<key>NSMicrophoneUsageDescription</key><string>Hibi records voice notes to your journal. Recordings stay on this Mac.</string>
 	<key>NSHumanReadableCopyright</key><string>Hibi — a local journal. Fonts under the SIL Open Font License.</string>
 	<key>HibiUpdateRepo</key><string>${HIBI_REPO}</string>
+	<key>HibiTeamID</key><string>${HIBI_TEAM_ID}</string>
 </dict>
 </plist>
 PLIST
