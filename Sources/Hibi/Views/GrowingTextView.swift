@@ -11,6 +11,8 @@ struct GrowingTextView: NSViewRepresentable {
     var autofocus: Bool = false
     var focusToken: Int = 0
     var onFocusChange: ((Bool) -> Void)? = nil
+    /// When set, typing "/" opens the page's add menu at the caret.
+    var slash: SlashMenu? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -100,6 +102,33 @@ struct GrowingTextView: NSViewRepresentable {
             parent.text = tv.string
             isEditing = false
             tv.invalidateIntrinsicContentSize()
+            parent.slash?.refresh(tv)
+        }
+
+        // MARK: "/" menu
+
+        func textView(_ tv: NSTextView, shouldChangeTextIn range: NSRange, replacementString string: String?) -> Bool {
+            parent.slash?.textView(tv, willReplace: range, with: string)
+            return true
+        }
+
+        func textViewDidChangeSelection(_ n: Notification) {
+            guard let tv = n.object as? NSTextView, let slash = parent.slash, slash.isOwner(tv) else { return }
+            slash.refresh(tv)
+        }
+
+        /// While the menu is open, arrows move the highlight, Return or Tab picks, Esc closes.
+        /// These arrive after the input method, so composing (marked) text is never interrupted.
+        func textView(_ tv: NSTextView, doCommandBy selector: Selector) -> Bool {
+            guard let slash = parent.slash, slash.isOwner(tv), !tv.hasMarkedText() else { return false }
+            switch selector {
+            case #selector(NSResponder.moveUp(_:)): slash.move(-1)
+            case #selector(NSResponder.moveDown(_:)): slash.move(1)
+            case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.insertTab(_:)): slash.pick()
+            case #selector(NSResponder.cancelOperation(_:)): slash.close()
+            default: return false
+            }
+            return true
         }
     }
 }

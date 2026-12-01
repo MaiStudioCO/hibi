@@ -10,6 +10,8 @@ struct DayPageView: View {
     @State private var showTitle = false
     @State private var dropTargeted = false
     @State private var confirmDelete = false
+    @State private var slash = SlashMenu()
+    @FocusState private var titleFocused: Bool
 
     private var isToday: Bool { key == app.todayKey }
     private var date: Date { DayKey.date(from: key) ?? Date() }
@@ -57,6 +59,16 @@ struct DayPageView: View {
             }
             bottomBar
         }
+        .overlay(alignment: .topLeading) {
+            if slash.isOpen {
+                GeometryReader { geo in
+                    let origin = slash.menuOrigin(in: geo.frame(in: .global), bottomInset: 104)
+                    SlashMenuView(menu: slash)
+                        .offset(x: origin.x, y: origin.y)
+                }
+                .transition(.opacity)
+            }
+        }
         .overlay {
             if dropTargeted {
                 RoundedRectangle(cornerRadius: 14)
@@ -76,8 +88,11 @@ struct DayPageView: View {
         }
         .task(id: key) {
             showTitle = false
+            slash.close()
+            slash.onPick = { run($0) }
             app.store.ensureTrailingText(key)
         }
+        .onDisappear { slash.close() }
         .alert("Delete this day?", isPresented: $confirmDelete) {
             Button("Move to Trash", role: .destructive) {
                 app.store.deleteDay(key)
@@ -194,14 +209,23 @@ struct DayPageView: View {
     private func titleField(_ entry: Entry, large: Bool) -> some View {
         let blank = !entry.hasContent
         if blank || showTitle || !entry.title.isEmpty {
-            TextField("", text: Binding(
-                get: { entry.title },
-                set: { v in app.store.update(key) { $0.title = v } }
-            ), prompt: Text("Title, if you like").foregroundColor(Color(hex: 0xB3AA9B)))
-            .textFieldStyle(.plain)
-            .font(Typeface.serif(large ? 38 : 34))
-            .tracking(large ? -0.4 : 0)
-            .foregroundStyle(Color.ink)
+            VStack(alignment: .leading, spacing: 6) {
+                TextField("", text: Binding(
+                    get: { entry.title },
+                    set: { v in app.store.update(key) { $0.title = v } }
+                ), prompt: Text("Title, if you like").foregroundColor(Color(hex: 0xB3AA9B)))
+                .textFieldStyle(.plain)
+                .font(Typeface.serif(large ? 38 : 34))
+                .tracking(large ? -0.4 : 0)
+                .foregroundStyle(Color.ink)
+                .focused($titleFocused)
+                if entry.title.isEmpty && entry.blocks.allSatisfy(\.isEmpty) {
+                    Text("Type / to add a photo, voice note, sketch or note")
+                        .font(Typeface.sans(12))
+                        .foregroundStyle(Color.meta)
+                        .allowsHitTesting(false)
+                }
+            }
             .padding(.bottom, large ? 44 : 18)
         }
     }
@@ -245,7 +269,8 @@ struct DayPageView: View {
                     font: Typeface.nsSerif(25),
                     lineHeight: 40,
                     autofocus: autofocus,
-                    focusToken: app.focusToken
+                    focusToken: app.focusToken,
+                    slash: slash
                 )
             }
         case .photo:
@@ -336,6 +361,25 @@ struct DayPageView: View {
             }
         } else {
             content()
+        }
+    }
+
+    // MARK: "/" menu
+
+    /// Runs a command picked from the "/" menu: the same actions as the + menu and ⌘R.
+    private func run(_ command: SlashCommand) {
+        switch command {
+        case .title:
+            showTitle = true
+            DispatchQueue.main.async { titleFocused = true }
+        case .photo:
+            app.addPhotoFromPanel()
+        case .voice:
+            if !app.recorder.isActive { app.startRecording(to: key) }
+        case .sketch:
+            app.openSketch(in: key)
+        case .note:
+            app.addNote()
         }
     }
 
