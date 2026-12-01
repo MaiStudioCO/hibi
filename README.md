@@ -1,0 +1,74 @@
+# Hibi 日々
+
+A quiet, local journal for the Mac. One page a day — a sentence, a sound, a picture, a few lines — kept on your Mac and nowhere else.
+
+- **Today** — write, record a voice note (⌘R), add a photo, a sketch or a quick note.
+- **Journal** — list, calendar, photos, and the year in seventy-two little seasons (七十二候): every day you write inks one stroke of the season's drawing.
+- **Search** — runs on this Mac only.
+- **Menu-bar capture** — hold ⌥ Space anywhere to record a thought to today.
+- **Encrypted backups** to a folder or drive you choose, Touch ID lock, and a few optional rituals.
+
+No account, no analytics, no cloud sync.
+
+---
+
+## Install (for the person writing in it)
+
+Open **Terminal** (⌘ Space, type “Terminal”), paste this line and press Return:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/MaiStudioCO/hibi/main/install.sh | bash
+```
+
+Hibi opens when it's done. **That's the only time you need Terminal** — after that Hibi updates itself: when a new version is out, *“Hibi x.y is ready”* appears at the bottom of the sidebar; click it, then **Update and reopen**. (You can also check any time in Settings › About.)
+
+Your journal lives in `~/Library/Application Support/Hibi` and is never touched by installing or updating.
+
+## Develop
+
+Requirements: macOS 14+, Xcode 16+ (command-line tools are enough).
+
+```bash
+swift build && swift test           # compile and run the tests
+scripts/build.sh                    # makes build/Hibi.app (universal, signed)
+open build/Hibi.app
+```
+
+Try it against a throwaway journal instead of your own:
+
+```bash
+open -n --env HIBI_DATA_DIR=/tmp/hibi-dev build/Hibi.app
+```
+
+`HIBI_SNAPSHOT_DIR=/tmp/shots` makes the app walk through its screens, save a PNG of each and quit — handy for checking the UI against the design.
+
+### Ship an update
+
+Commit your changes, then:
+
+```bash
+scripts/release.sh 1.1.0 "What changed, in a sentence"
+```
+
+This bumps `VERSION`, builds and signs `Hibi.app`, tags `v1.1.0`, pushes, and publishes a GitHub Release with `Hibi.zip`. Installed copies check GitHub every few hours and offer the update.
+
+Signing: `scripts/build.sh` signs with your *Developer ID* or *Apple Development* certificate if one is in your keychain (falls back to ad-hoc). A stable identity matters — it keeps the microphone permission and the keychain-stored backup password across updates. Always release from the same Mac/certificate.
+
+### Layout
+
+```
+Sources/Hibi/          SwiftUI app
+  Views/               Today, Journal, Seasons, Search, Settings, menu bar, sketch
+  JournalStore.swift   plain-file storage (one folder per day: entry.json + media)
+  Backup.swift         encrypted backups (AES-GCM, PBKDF2 key from your password)
+  Updater.swift        GitHub Releases self-update
+  Seasons.swift        the 72 little seasons; Motif.swift draws their ink motifs
+Resources/             fonts (SIL OFL), app icon, entitlements
+scripts/               build, release, icon
+install.sh             one-line installer
+design/                reference designs (not committed)
+```
+
+## Fonts
+
+Newsreader, Inter and Shippori Mincho (subset to the characters Hibi uses) are bundled under the SIL Open Font License — see `Resources/Fonts/OFL-*.txt`.
